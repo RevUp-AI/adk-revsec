@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "adk-revsec"
+dynamic = ["version"]
+description = "RevSec for Google ADK: stop risky agent actions before they run, catch prompt injection and leaked data, and keep a record of what every agent did."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [
+    { name = "RevSec / RevUp AI LLC", email = "hello@revupai.com" },
+]
+keywords = ["google-adk", "adk", "agent-development-kit", "ai-agents", "ai-security", "guardrails", "mcp", "tool-calls", "governance"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+]
+dependencies = [
+    # The SDK's tool checks (revsec.tools for the agent's own tools, revsec.mcp
+    # for MCP tools), content checks (revsec.checks), outcome and registration;
+    # pinned below 0.6 because it also reuses a few of the SDK's internal helpers.
+    "revsec-sdk>=0.5.0,<0.6",
+    "google-adk>=1.18,<3",
+]
+
+[project.optional-dependencies]
+# ADK 2.x ships MCP support as its own extra; 1.x always includes it. Either way this adds what it needs.
+mcp = ["mcp>=1.24,<3"]
+test = ["pytest>=7", "pytest-asyncio>=0.23", "mcp>=1.24,<3"]
+
+[project.urls]
+Source = "https://github.com/RevUp-AI/adk-revsec"
+Issues = "https://github.com/RevUp-AI/adk-revsec/issues"
+"Start a free trial" = "https://app.revsec.app/start?from=google-adk"
+
+[tool.setuptools.dynamic]
+version = { attr = "adk_revsec._version.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["adk_revsec*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
