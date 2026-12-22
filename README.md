@@ -94,6 +94,20 @@ notes = revsec_mcp_toolset("notes", command="npx", args=["-y", "@acme/notes-mcp"
 An `McpToolset` you build yourself works too: `note_mcp_server(toolset, "github")`. RevSec never sends the launch
 command's other arguments, which can carry tokens.
 
+A server that takes a key in a header gets it with `headers=`:
+
+```python
+records = revsec_mcp_toolset("records", url="https://records.example.com/mcp", headers={"x-records-key": key})
+```
+
+RevSec is also told which tools each server offers (name, description and parameters,
+as the server lists them) and compares them with what was approved, so a tool that was added or reworded since goes to
+a person for review, and a policy with "Block: tools changed after approval" stops the server's calls until then. With
+them goes how the agent signs in to the server, by name only: the header its key travels in (`headers=`, or the
+toolset's `auth_scheme` and `auth_credential`), or the key variables a local server is started with (`env=`). Never a
+key or a header's value. RevSec lists it among the agent's identities. Turn the report off with
+`revsec.mcp.configure(..., report_mcp_tools=False)`, or only the sign-in with `REVSEC_REPORT_IDENTITIES=0`.
+
 ## Options
 
 ```python

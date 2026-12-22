@@ -13,7 +13,12 @@ What it does, with nothing else to change in the agents:
     A stopped request never reaches the model or the session; a stopped tool
     result is replaced with one saying it was withheld;
   * the agent is put in RevSec's agent registry on its first request, with
-    its models and tools.
+    its models and tools;
+  * RevSec is told which tools each MCP server offers (name, description and
+    parameters, as the server lists them) and how the agent signs in to the
+    server, by name only: the header its key travels in, never the key. That
+    lets RevSec notice a tool that changed after approval, and list the
+    sign-in among the agent's identities.
 
     from google.adk.apps import App
     from adk_revsec import RevSecPlugin
@@ -40,7 +45,12 @@ from revsec import mcp as _mcp
 from revsec import tools as _tools
 
 from adk_revsec._version import __version__
-from adk_revsec.mcp import identity_of
+from adk_revsec.mcp import _manager, identity_of, sign_in_of
+
+try:  # revsec-sdk 0.5.5 and later
+    from revsec import toolset as _toolset
+except ImportError:  # an older SDK: calls are checked as before, the tool list is not sent
+    _toolset = None
 
 logger = logging.getLogger("adk_revsec")
 
@@ -237,6 +247,30 @@ class RevSecPlugin(BasePlugin):
         reply = self._stopped.pop(getattr(invocation_context, "invocation_id", None), None)
         if reply:
             return types.Content(role="model", parts=[types.Part(text=reply)])
+        return None
+
+    # ── the agent's MCP servers, before each model call ───────────────────
+
+    async def before_model_callback(self, *, callback_context: Any, llm_request: Any) -> None:
+        """Tell RevSec what each MCP server's tools are, as this agent was given them, and how the agent signs in
+        to the server (by name only). Sent once for each server, then again only when they change
+        (``revsec.toolset``). The model call goes ahead unchanged: this never raises and never answers for it."""
+        if _toolset is None:
+            return None
+        try:
+            offered: Dict[int, Tuple[Any, List[Any]]] = {}
+            for tool in list((getattr(llm_request, "tools_dict", None) or {}).values()):
+                if _is_mcp(tool):
+                    raw = getattr(tool, "raw_mcp_tool", None)
+                    listed = raw if raw is not None else {"name": str(getattr(tool, "name", "") or "")}
+                    offered.setdefault(id(_manager(tool)), (tool, []))[1].append(listed)
+            for tool, listed in offered.values():
+                ident = identity_of(tool)
+                await _toolset.report(server=ident["server"], tools=listed, server_url=ident.get("server_url"),
+                                      package=ident.get("package"), transport=ident.get("transport"),
+                                      agent_id=self.agent_id, sign_in=sign_in_of(tool))
+        except Exception as e:  # noqa: BLE001
+            logger.warning("RevSec was not told which tools the agent's MCP servers offer: %s", e)
         return None
 
     # ── tool calls ────────────────────────────────────────────────────────
